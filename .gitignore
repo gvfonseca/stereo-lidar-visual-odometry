@@ -1,0 +1,10 @@
+# Ignore the entire data folder and all its contents
+data/
+data_1000/
+
+# Ignore Python virtual environment
+venv/
+
+# Ignore Python cache files
+__pycache__/
+*.pyc

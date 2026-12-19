@@ -47,7 +47,7 @@ if __name__ == "__main__":
         pc_folder = "/home/wiselab/XR_Pipeline/offline_captures/capture_17/lidar/pointclouds"
         pc_files = sorted(glob.glob(os.path.join(pc_folder, "*.ply")))
         pc_fps = 10.0
-        extrinsic_file = "extrinsic_lidar_leftBM.txt"
+        extrinsic_file = os.path.join("calibration", "extrinsic_lidar_leftBM.txt")
         extrinsic_matrix = np.loadtxt(extrinsic_file) if os.path.exists(extrinsic_file) else np.eye(4)
 
     elif args.sensor == 'stereo':
@@ -65,7 +65,7 @@ if __name__ == "__main__":
         pc_fps = 10.0
         stereo_folder = "/home/wiselab/XR_Pipeline/offline_captures/capture_17/foundation_stereo"
         stereo_files = sorted(glob.glob(os.path.join(stereo_folder, "cloud_*.ply")))
-        extrinsic_file = "extrinsic_lidar_leftBM.txt"
+        extrinsic_file = os.path.join("calibration", "extrinsic_lidar_leftBM.txt")
         extrinsic_matrix = np.loadtxt(extrinsic_file) if os.path.exists(extrinsic_file) else np.eye(4)
 
     # Validate video existence
@@ -308,7 +308,8 @@ if __name__ == "__main__":
     if len(trajectory) > 1:
         print(f"Saving trajectory")
 
-        csv_filename = f"trajectory_output_{args.sensor}_ba_conference.csv"
+        os.makedirs(os.path.join("results", "trajectories"), exist_ok=True)
+        csv_filename = os.path.join("results", "trajectories", f"trajectory_output_{args.sensor}_ba_conference.csv")
         with open(csv_filename, mode='w', newline='') as f:
             writer = csv.writer(f)
             writer.writerow(['X_Right', 'Y_Down', 'Z_Forward'])
@@ -338,7 +339,8 @@ if __name__ == "__main__":
         plt.grid(True, linestyle='--', alpha=0.7)
         plt.legend()
 
-        plot_filename = f"trajectory_plot_{args.sensor}_ba_conference.png"
+        os.makedirs(os.path.join("results", "plots"), exist_ok=True)
+        plot_filename = os.path.join("results", "plots", f"trajectory_plot_{args.sensor}_ba_conference.png")
         plt.savefig(plot_filename, dpi=300)
         print(f"Plot saved to {plot_filename}")
 

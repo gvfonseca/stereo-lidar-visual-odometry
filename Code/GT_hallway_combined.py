@@ -89,13 +89,13 @@ def plot_trajectories(csv_dict, save_path="hallway_multi_trajectory_plot.png"):
 
 if __name__ == "__main__":
     csv_files = {
-        "LiDAR": "/16833_FP_GE/trajectory_output_lidar_ba_hallway.csv",
-        "Stereo": "/16833_FP_GE/trajectory_output_stereo_ba_hallway.csv",
-        "Naive Fusion": "/16833_FP_GE/trajectory_output_fusion_naive_ba_hallway.csv",
-        "Smart Fusion": "/16833_FP_GE/trajectory_output_fusion_smart_ba_hallway.csv"
+        "LiDAR": "results/trajectories/trajectory_output_lidar_ba_hallway.csv",
+        "Stereo": "results/trajectories/trajectory_output_stereo_ba_hallway.csv",
+        "Naive Fusion": "results/trajectories/trajectory_output_fusion_naive_ba_hallway.csv",
+        "Smart Fusion": "results/trajectories/trajectory_output_fusion_smart_ba_hallway.csv"
     }
     
     plot_trajectories(
         csv_dict=csv_files, 
-        save_path="/16833_FP_GE/hallway_combined_trajectory_plot_ba.png"
+        save_path="results/plots/hallway_combined_trajectory_plot_ba.png"
     )

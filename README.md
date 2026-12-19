@@ -6,7 +6,7 @@
 
 16-833 Robot Localization and Mapping · Carnegie Mellon University · Fall 2026
 
-[📄 Final Report (PDF)](report/root.pdf) · [📚 Original Paper (Zhang et al., 2017)](Zhang17auro.pdf) · [🛠️ Setup & Usage](#setup)
+[📄 Final Report (PDF)](report/root.pdf) · [📚 Original Paper (Zhang et al., 2017)](docs/Zhang17auro.pdf) · [🛠️ Setup & Usage](#setup)
 
 ![Python](https://img.shields.io/badge/python-3.x-blue?logo=python&logoColor=white)
 ![OpenCV](https://img.shields.io/badge/OpenCV-5C3EE8?logo=opencv&logoColor=white)
@@ -23,7 +23,7 @@
 
 ## Overview
 
-Monocular visual odometry recovers motion only up to scale. Depth fixes that, but in open environments a LiDAR returns very little of it. This project re-implements the depth-enhanced visual odometry pipeline of [Zhang, Kaess & Singh (2017)](Zhang17auro.pdf) and extends it to take **dense point clouds from stereo images, produced by [FoundationStereo](https://github.com/NVlabs/FoundationStereo)**, in place of LiDAR or alongside it.
+Monocular visual odometry recovers motion only up to scale. Depth fixes that, but in open environments a LiDAR returns very little of it. This project re-implements the depth-enhanced visual odometry pipeline of [Zhang, Kaess & Singh (2017)](docs/Zhang17auro.pdf) and extends it to take **dense point clouds from stereo images, produced by [FoundationStereo](https://github.com/NVlabs/FoundationStereo)**, in place of LiDAR or alongside it.
 
 We compare four depth sources on our own data, collected around the CMU campus:
 
@@ -171,7 +171,7 @@ data/
 python Code/AutoCalibrationICP.py --ply_glob "data/ICP/*.ply"
 ```
 
-This writes `extrinsic_lidar_leftBM.txt` to the root, and the main pipeline loads it automatically.
+This writes an `extrinsic_<source>_to_<target>.txt` matrix. Save it as `calibration/extrinsic_lidar_leftBM.txt`, where the main pipeline loads it for the LiDAR and fusion modes. The calibrated matrix we used is already there.
 
 **2. Run the odometry pipeline** with one of the four depth sources:
 
@@ -182,27 +182,35 @@ python Code/main.py --sensor fusion_naive   # concatenated LiDAR + stereo
 python Code/main.py --sensor fusion_smart   # LiDAR first, stereo fallback
 ```
 
-The trajectory is saved as `trajectory_output_<sensor>_*.csv` along with a bird's-eye plot.
+The trajectory is saved to `results/trajectories/` and a bird's-eye plot to `results/plots/`.
 
-**3. Compare against ground truth.** The `Code/GT_*.py` scripts plot saved trajectories against each environment's ground truth (`GT_conference*.py`, `GT_hallway_combined.py`, `GT_outside_combined.py`). Edit the CSV paths at the bottom of each script to match your checkout.
+**3. Compare against ground truth.** The `Code/GT_*.py` scripts (`GT_conference*.py`, `GT_hallway_combined.py`, `GT_outside_combined.py`) read trajectories from `results/trajectories/`, plot them against each environment's ground truth, and save the figures to `results/plots/`. To compare different runs, change the CSV names at the bottom of each script.
+
+```bash
+python Code/GT_hallway_combined.py
+```
 
 ## Repository structure
 
 ```
 ├── Code/
-│   ├── main.py                    # pipeline entry point
+│   ├── main.py                     # pipeline entry point
 │   ├── FeatureTracking.py
 │   ├── DepthMapRegistration.py
 │   ├── MotionEstimation.py
 │   ├── BundleAdjustment.py
 │   ├── AutoCalibrationICP.py
-│   └── GT_*.py                    # ground-truth comparison plots
-├── report/                        # final report: LaTeX source, figures, compiled PDF
-├── trajectory_output_*.csv        # saved trajectories (4 modes × 3 scenes, with and without BA)
-├── *_trajectory_plot*.png         # trajectory plots used in the report
-├── outside_ground_truth.csv       # GPS waypoints for the outdoor loop
-├── extrinsic_lidar_leftBM.txt     # LiDAR → left camera extrinsic
-├── Zhang17auro.pdf                # the paper we replicate
+│   └── GT_*.py                     # ground-truth comparison plots
+├── results/
+│   ├── trajectories/               # trajectory CSVs: 4 modes × 3 scenes, with and without BA
+│   ├── plots/                      # trajectory plots used in the report
+│   └── ground_truth/               # GPS waypoints for the outdoor loop
+├── calibration/
+│   └── extrinsic_lidar_leftBM.txt  # LiDAR → left camera extrinsic
+├── report/                         # final report: LaTeX source, figures, compiled PDF
+├── docs/
+│   └── Zhang17auro.pdf             # the paper we replicate
+├── data/                           # not tracked; see Data above
 └── requirements.txt
 ```
 

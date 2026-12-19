@@ -94,13 +94,13 @@ def plot_multi_trajectories(csv_dict, save_path="conference_combined_trajectory_
 
 if __name__ == "__main__":
     csv_files = {
-        "LiDAR": "/16833_FP_GE/trajectory_output_lidar_conference.csv",
-        "Stereo": "/16833_FP_GE/trajectory_output_stereo_conference.csv",
-        "Naive Fusion": "/16833_FP_GE/trajectory_output_fusion_naive_conference.csv",
-        "Smart Fusion": "/16833_FP_GE/trajectory_output_fusion_smart_conference.csv"
+        "LiDAR": "results/trajectories/trajectory_output_lidar_conference.csv",
+        "Stereo": "results/trajectories/trajectory_output_stereo_conference.csv",
+        "Naive Fusion": "results/trajectories/trajectory_output_fusion_naive_conference.csv",
+        "Smart Fusion": "results/trajectories/trajectory_output_fusion_smart_conference.csv"
     }
     
     plot_multi_trajectories(
         csv_dict=csv_files, 
-        save_path="/16833_FP_GE/conference_combined_trajectory_plot.png"
+        save_path="results/plots/conference_combined_trajectory_plot.png"
     )

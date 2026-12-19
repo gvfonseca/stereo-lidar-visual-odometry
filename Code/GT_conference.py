@@ -95,6 +95,6 @@ def plot_trajectory(csv_filepath="trajectory_output_lidar.csv", save_path="traje
 
 if __name__ == "__main__":
     plot_trajectory(
-        csv_filepath="/16833_FP_GE/trajectory_output_fusion_smart_ba_conference.csv", 
-        save_path="/16833_FP_GE/conference_fusion_smart_trajectory_plot_ba.png"
+        csv_filepath="results/trajectories/trajectory_output_fusion_smart_ba_conference.csv", 
+        save_path="results/plots/conference_fusion_smart_trajectory_plot_ba.png"
     )

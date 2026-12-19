@@ -94,15 +94,15 @@ def plot_multi_trajectories(survey_csv_path, csv_dict, save_path="combined_plot.
 
 if __name__ == "__main__":
     csv_files = {
-        "LiDAR": "/16833_FP_GE/trajectory_output_lidar_ba_outside.csv",
-        "Stereo": "/16833_FP_GE/trajectory_output_stereo_ba_outside.csv",
-        "Naive Fusion": "/16833_FP_GE/trajectory_output_fusion_naive_ba_outside.csv",
-        "Smart Fusion": "/16833_FP_GE/trajectory_output_fusion_smart_ba_outside.csv"
+        "LiDAR": "results/trajectories/trajectory_output_lidar_ba_outside.csv",
+        "Stereo": "results/trajectories/trajectory_output_stereo_ba_outside.csv",
+        "Naive Fusion": "results/trajectories/trajectory_output_fusion_naive_ba_outside.csv",
+        "Smart Fusion": "results/trajectories/trajectory_output_fusion_smart_ba_outside.csv"
     }
     
     plot_multi_trajectories(
-        survey_csv_path="/16833_FP_GE/outside_ground_truth.csv",
+        survey_csv_path="results/ground_truth/outside_ground_truth.csv",
         csv_dict=csv_files, 
-        save_path="/16833_FP_GE/outside_combined_trajectory_plot_ba.png",
+        save_path="results/plots/outside_combined_trajectory_plot_ba.png",
         manual_rotation_deg=-125 # Change this value to rotate all trajectories manually
     )

@@ -1,0 +1,364 @@
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+%2345678901234567890123456789012345678901234567890123456789012345678901234567890
+%        1         2         3         4         5         6         7         8
+
+\documentclass[letterpaper, 10 pt, conference]{ieeeconf}  % Comment this line out if you need a4paper
+
+
+%\documentclass[a4paper, 10pt, conference]{ieeeconf}      % Use this line for a4 paper
+
+\IEEEoverridecommandlockouts                              % This command is only needed if 
+                                                          % you want to use the \thanks command
+
+\overrideIEEEmargins                                      % Needed to meet printer requirements.
+
+%In case you encounter the following error:
+%Error 1010 The PDF file may be corrupt (unable to open PDF file) OR
+%Error 1000 An error occurred while parsing a contents stream. Unable to analyze the PDF file.
+%This is a known problem with pdfLaTeX conversion filter. The file cannot be opened with acrobat reader
+%Please use one of the alternatives below to circumvent this error by uncommenting one or the other
+%\pdfobjcompresslevel=0
+%\pdfminorversion=4
+
+% See the \addtolength command later in the file to balance the column lengths
+% on the last page of the document
+
+% The following packages can be found on http:\\www.ctan.org
+\usepackage{graphicx} % for including graphics
+%\usepackage{epsfig} % for postscript graphics files
+%\usepackage{mathptmx} % assumes new font selection scheme installed
+%\usepackage{times} % assumes new font selection scheme installed
+\usepackage{amsmath} % assumes amsmath package installed
+%\usepackage{amssymb}  % assumes amsmath package installed
+\usepackage{algorithm}
+\usepackage{algorithmic}
+\usepackage{caption}
+\usepackage{subcaption} % Required for placing figures side-by-side
+\usepackage{hyperref} % This makes the links clickable!
+
+\title{\LARGE \bf
+Stereo Visual Odometry Using FoundationStereo Depth Estimation with LiDAR baseline
+}
+
+
+\author{Gustavo Fonseca and Ethan Crook \\
+Code: \url{https://github.com/gvfonseca/16833_FP_GE}% <-this % stops a space
+}
+
+
+\begin{document}
+
+
+
+\maketitle
+\thispagestyle{empty}
+\pagestyle{empty}
+
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+\section{Project Background}
+
+The use of depth information to augment visual odometry has been shown to provide incredibly useful information regarding trajectory reconstruction for a camera, such as with the endurant VLOAM architecture \cite{zhang2015vloam} that utilizes monocular vision augmented by LiDAR. However, if considering such a system without the incorporation of depth information, then monocular vision alone can only recover motion up to a scale factor, with some other external reference being needed to report an absolute size or distance \cite{fraundorfer2011visual}. Again in isolation, this shortcoming can be overcome through the use of a stereo odometry system to improve the robustness of the feature tracking and also to constrain the system knowledge to an absolute scale. Thus, from this perspective, we largely view stereo vision odometry as a superset wrapper on monocular vision odometry. It should be noted though that this may not be a catch-all statement though, as a stereo vision system can still degenerate to the monocular case of inaccurate egomotion when the distance to the point of interest is sufficiently large \cite{fraundorfer2011visual}. 
+
+While this comparison between monocular and stereo vision in isolation is informative as to our inspiration for this project, the VLOAM architecture \cite{zhang2015vloam} shows though that stereo vision is not the only means of gathering depth information. When incorporating depth information from a LiDAR or RGB-D camera, monocular vision indeed works wonderfully to reconstruct camera odometry, but depending on the environment, it is clear that all depths of interest may not be obtainable using a single RGB-D camera or LiDAR. This is especially true of outdoors, open environments. 
+
+This scenario of open environments providing limited depth information is exactly the scenario of interest for \cite{zhang2017real} and is similarly the scenario that we are most interested in aiding. Specifically, while \cite{zhang2017real} worked with a monocular vision and LiDAR fused system, we believe that additional depth information and accuracy in open environments can be obtained from generalizing the RGB-D or LiDAR monocular vision approach to a stereo vision architecture, namely a stereo vision architecture without RGB-D cameras that works in conjunction with an already existing LiDAR. Through triangulation and the generation of dense point clouds using the state-of-the-art FoundationStereo model \cite{wen2025foundationstereo}, we aim to feed denser depth information (i.e. with the LiDAR data) to the odometry pipeline outlined in \cite{zhang2017real}. We also aim to investigate if feature detection and odometry estimation can be performed using the same pipeline only working on the point cloud generated from the stereo vision model, possibly allowing for operation without the LiDAR entirely. Ultimately, we aim to modify the pipeline described in \cite{zhang2017real} to also accept point clouds generated from stereo vision, and we aim to assess and report the tradeoff, in regards to performance and accuracy, of the new stereo architecture with and without a LiDAR baseline. 
+
+% PDF here 
+% https://rpg.ifi.uzh.ch/docs/VO_Part_I_Scaramuzza.pdf
+
+\section{Related Work}
+Since our project primarily focuses on extending \cite{zhang2017real} to accept point clouds also generated from stereo triangulation, it is naturally the most influential work, although its similarities to \cite{zhang2015vloam} imply the reader benefits from an understanding of both. Both the VLOAM architecture and the work we extend begin by employing monocular visual odometry to map the relative changes in identified features between consecutive images, with depths being associated to those features based on the information provided from a LiDAR. In this vein, both works perform depth association using a 2D KD-tree, which searches through the angular coordinates of the features in the camera's reference frame. Once the coordinates are determined for a feature, the three closest points on a generated depth map are used to generate a planar patch in the camera's reference frame. The reported depth of the feature is then determined by projecting a ray from the camera to this local patch. Both systems also fall back to attempting to estimate depth from motion alone if depth is unavailable in the depth map for features that have been present in the camera's view for a suitable amount of time.
+
+From here, the works diverge slightly. The VLOAM architecture explicitly describes the fusion between a monocular vision system and a LiDAR, but the work we extend allows for generalization to use either a single RGB-D camera or a depth-absent camera working in conjunction with a LiDAR. Likewise, while depth information in both works is used to improve the visual odometry estimate as cornerstone tenets, the VLOAM architecture also uses these LiDAR readings to enact refinement related to the mitigation of drift and to the population of an existing internal environment map cloud \cite{zhang2015vloam}. In \cite{zhang2017real} though, refinement instead is performed by a low frequency bundle adjustment scheme that works over a batch of the most recent frames. 
+
+These differences can be understood from the context in which these systems are expected to operated. The VLOAM system sees most of its success in relatively dense environments either in buildings or in outdoor environments with varied terrain and obstacles, while the work we extend is tailored specifically to open environments with limited depth information. In this sense, the kind of dense environmental map cloud expected by VLOAM may not work in the kinds of open environments described in \cite{zhang2017real}, which explains the use of bundle adjustment and its lack of a reliance on a single globally consistent map cloud.
+
+\section{Methodology}
+
+Our methodology closely follows the construction seen in \cite{zhang2017real}, with our main objectives for the project being the replication of the working system described therein. There are a few points where this work has not been described in enough detail to enable an exact replication, and in those cases, we have made a few assumptions and modernizations to capture the core of the work's ideas, even if the methodology is not verbatim. This was most apparent in the feature tracking block of \cite{zhang2017real}, whose operations we largely abstracted using modern frameworks as described below, but this ambiguity also manifested in the lack of a description of the transform integration block and in several of the more fine grained tunings for motion estimation and bundle adjustment. Aside from the noted assumptions, the following sections describe our attempts to create as faithful of a reconstruction as possible of \cite{zhang2017real}, while also augmenting this reconstruction with additional depth information gained from stereo triangulation. 
+
+In short, we have created a passable pipeline encompassing the feature tracking, depth map registration, frame to frame motion, and bundle adjustment blocks outlined in \cite{zhang2017real} and seen in Fig~\ref{fig:Block_Diagram}, with an overarching main loop sequentially running each of these blocks and handling the inputs and outputs of the system. 
+
+\begin{figure}
+\centering
+\includegraphics[width=\columnwidth]{BlockDiagram.png}
+\caption{Block Diagram of visual odometry system replicated from \cite{zhang2017real}.}
+\label{fig:Block_Diagram}
+\end{figure}
+
+\subsection{Generating Depth From Stereo Vision}
+
+Due to the inherently limited availability of depth information in sparse environments and wide vistas, any additional depth information from surfaces may have potential to aid the reconstruction efforts outlined in \cite{zhang2017real}. As such, we use the FoundationStereo model \cite{wen2025foundationstereo} working on the captured stereo vision images to provide extra depth or even supplant the need for LiDAR depth information, altogether. The output of this model is a point cloud which, again referencing the above block diagram, slots incredibly smoothly into the existing architecture. 
+
+ Regarding the rig itself, we used the rigid capture rig shown in Fig.~\ref{fig:LiDAR_rig}. The stereo cameras have a 3840x2160 resolution and an 8mm Fisheye lens that gives 180° field of view. The LiDAR has 180° vertical view and 360° horizontal view, around 20m of range and around 45m with objects with 80\% reflection. The stereo cameras have 20cm stereo baseline, which allows for a maximum range of around 10m of accurate stereo depth estimation. This rig is connected to a Jetson Thor to collect the data and run the stereo visual odometry after collecting the data.
+
+ We also calibrated both cameras intrinsic properties using the classic calibration technique of taking several pictures of a flat checkerboard at various angles. Then, we applied Zhang's Method and the Brown-Conrady model used by the OpenCV function \text{cv2.calibrateCamera}. Since we are also using stereo between the two cameras, we also calculated the extrinsic values between the two cameras, and for this we used a ChAruCo board to calculate these values. Finally, we rectified the fisheye video to act like a regular lens with a larger field of view.
+
+\begin{figure}
+\centering
+\includegraphics[width=0.75\columnwidth]{LiDAR_rig.jpg}
+\caption{4k stereo camera rig with LiDAR, provided by Professor Anthony Rowe's Lab.}
+\label{fig:LiDAR_rig}
+\end{figure}
+
+\subsection{Data Collection}
+
+In our final data collection, we created a mobile rig using a push cart to be able to capture data in a variety of areas. This cart allowed for easy transport of the camera / LiDAR system seen in Fig. \ref{fig:LiDAR_rig} and also enabled an increase in stability and video quality when moving the rig. However, due to the limitations of the capturing method with the Jetson, running two 4k streams through its one and only USB controller bottle-necked our FPS at 15. Thus, for this final round of data collection we collected video at 1080p, 30 FPS from the stereo cameras. 
+
+We captured data in many locations, including around 10 different areas within the Carnegie Mellon University Pittsburgh campus. While the data collection effort was gargantuan and afforded us many unique scenes against which to test our pipeline, the sheer size of the collected data, around 100 gigabytes per 3 minute video with the FoundationStereo and LiDAR pointclouds, pushed us to focus our efforts on three different primary environments of interest: a conference room within CIC, the CIC atrium (main lobby at the entrance), and outside the GHC building in a closed form paved loop. We chose these environments as they highlight the three main areas in which visual odometry is tested and also mirror the reported test cases for \cite{zhang2017real}: indoor areas with nearby objects, large indoor areas with depth that goes farther than stereo depth can measure, and outdoor areas with extremely sparse depth information.
+
+\subsection{Tracking Features and Associating Feature Depths}
+
+Due to the ambiguous nature of the feature tracking block, we employed classical monocular methods for feature detection and tracking. Specifically, we are using Harris Corners to detect features, and then, we employ the LK algorithm to track these features across multiple frames. All of these efforts are encapsulated using OpenCV, which itself ascribes to this classical method formulation. Admittedly, this is a more black box approach than any other block in our derived pipeline, but we believe this decision was justified given the ambiguity of the original implementation and our desire to focus the majority of our implementation efforts on the visual odometry aspects, rather than the computer vision aspects, of the pipeline.  
+
+For the depth map registration portion of the pipeline, we again used the same method described in \cite{zhang2017real}, allowing us to register depth information onto features given a point-cloud. Our method exactly mirrors the previously described original approach of projecting the 3D points of the point cloud into 2D space, thereby allowing the features to pull depth information efficiently from a lookup table and associate themselves with said depths if the features are below a certain distance threshold from where the depth was registered. 
+
+We used 4 methods of depth map registration: LiDAR, Stereo, Naive Fusion, and Smart Fusion. LiDAR and Stereo simply use the respective point clouds, in isolation, as inputs into the system. Naive Fusion simply adds the two inputs together into one point cloud as a raw concatenation, which is the most naive and trivial approach. Finally, Smart Fusion again combines the LiDAR and Stereo point clouds but treats the LiDAR points as the ground truth and uses the stereo data as a fallback. Specifically, this sensor strategy first performs the lookup table operation on the LiDAR data to see if it possible to associate depth with the current feature, and if this fails, it then tries on the stereo depth point cloud instead. If a depth is found from the stereo depth source, the depth associated with the current feature is given a lower confidence compared to a depth that would have been gained during LiDAR depth association. This conforms to the original intent of the architecture in \cite{zhang2017real} but also allows for additional chances to encounter depth information since the stereo point cloud is much more dense within the camera's field of view compared to the LiDAR. 
+
+An example frame that includes all features detected in a given frame using LiDAR depth input can be seen in Fig.~\ref{fig:FeatureTrackingRegistration}. We also performed a benchmark test to make sure that our tracked features with associated depths correctly project to the original point clouds, with Fig.~\ref{fig:LiDAR_check} showing the features with associated depth in red being matched to LiDAR points shown in gray for the same scene as the previous figure. This latter test is only a subsample of all features with associated depths but confirms that features present in the frame are being correctly associated with depths reported from the point cloud.
+
+\begin{figure}
+\centering
+\includegraphics[width=0.6\columnwidth]{feature_lidar.png}
+\caption{Feature tracking frame with LiDAR point cloud input, green points are features with depth, red points are features without depth, and the green traces reflect the motion of the features across frames.}
+\label{fig:FeatureTrackingRegistration}
+\end{figure}
+
+\begin{figure}
+\centering
+\includegraphics[width=0.75\columnwidth]{lidar_check.png}
+\caption{Continuity check for feature points with depth (red) associating correctly with the LiDAR points (gray).}
+\label{fig:LiDAR_check}
+\end{figure}
+
+\subsection{Estimating Frame to Frame Motion}
+
+The implementation of the frame to frame motion estimation in our pipeline largely assumes that depths are a black box. It is assumed that any and all depth information must be passed into this block from earlier blocks in the pipeline. Just as in \cite{zhang2017real}, these depths can originate from triangulation, LiDAR, or even through monocular depth estimation of moving features that have been seen in a number of frames at or above some threshold. It should be noted that while this last category is possible due to the black box nature that this block assumes, we focus on depths only generated from stereo vision and the LiDAR, as implementation details are not covered extensively in \cite{zhang2017real} for depth information estimated from motion directly. It is possible that this additional depth information could further refine the reported frame to frame motion, but in an effort to keep depths clearly binned according to the LiDAR and stereo sources, we enforce that all of our depth information is supplied directly from the sensors themselves, not being conflated with estimates from motion. This also cleanly allows us to isolate the depth sources as experimental variables and test our pipeline on depths originating from the aforementioned combinations of these sensors.
+
+In any case, once all depth information has been provided and once the features that are present in the both the current frame and the immediately preceding frame have been sorted into depth-associated and depth-absent bins, we follow an identical variable elimination strategy as \cite{zhang2017real}, with Alg. \ref{alg:frame-to-frame} showing how we calculate the generalized rotation $\theta$ and translation $T$ of the camera between subsequent video frames. Note that our actual implementation uses vectorization here to improve efficiency, but the pseudo-code explicitly details how each individual feature is handled.
+
+\begin{algorithm}[t]
+\caption{frame\_motion(\{$X_i^{k-1}$ or ${\bar{X}}_i^{k-1}$\}, \{${\bar{X}}_i^{k}$\})}
+\begin{algorithmic}
+\label{alg:frame-to-frame}
+
+\STATE $\theta$, $\boldsymbol{T}$: initialized as zero for first frame or held over from previous frame estimation
+
+\FOR{max number of iterations}
+    \FOR{each feature shared between frame $k$ and $k-1$}
+        \IF{feature $i$ is depth associated}
+            \STATE Stack below equations into residuals matrix $\epsilon$
+            \STATE $(\boldsymbol{R}_1 - \bar{x}_i^{k} \boldsymbol{R}_3){\bar{\boldsymbol{X}}}_i^{k-1} + T_1 - \bar{x}_i^{k} T_3 = 0$
+            \STATE $(\boldsymbol{R}_2 - \bar{y}_i^{k} \boldsymbol{R}_3){\bar{\boldsymbol{X}}}_i^{k-1} + T_2 - \bar{y}_i^{k} T_3 = 0$
+        \ELSE
+            \STATE Stack below equation into residuals matrix $\epsilon$
+            \STATE $\begin{aligned}[t]
+                & [-\bar{y}_i^{k} T_3 + T_2, \bar{x}_i^{k} T_3 - T_1, -\bar{x}_i^{k} T_2 + \bar{y}_i^{k} T_1] \\
+                & \boldsymbol{R} \bar{\boldsymbol{X}}_i^{k-1} = 0
+            \end{aligned}$        
+        \ENDIF
+    \ENDFOR
+    \STATE Compute a bi-square weight for each feature based on residuals in $\epsilon$
+    \STATE Update $\theta$, $T$ for one iteration using Levenberg-Marquardt based on based the below equation (involving residuals and computed weights): 
+    \STATE $[\boldsymbol{T}, \theta]^T = [\boldsymbol{T}, \theta]^T - (\boldsymbol{J}^T\boldsymbol{J} + \lambda \text{diag}(\boldsymbol{J}^T\boldsymbol{J})^{-1} \boldsymbol{J}^T\epsilon$
+    \IF{inlier ratio is smaller than some threshold}
+        \STATE Skip the current frame and return the previous rotation and translation
+    \ENDIF
+    \IF{optimization converges}
+        \STATE break before max iterations is hit
+    \ENDIF
+    \RETURN $\theta$, $\boldsymbol{T}$
+\ENDFOR
+
+\end{algorithmic}
+\end{algorithm}
+
+A slight assumption was made regarding the Levenberg--Marquardt step in that a manual implementation of Eq. 9 in \cite{zhang2017real} was not implemented. Rather, \texttt{least\_squares} from \texttt{scipy} was used with the \texttt{lm} option selected in order to minimize for the one step that is called for in the algorithm. Other somewhat nebulous distinctions in the original work such as the recommended number of iterations, inlier ratio threshold, strategy for computing bi-square weights, and convergence threshold were also iterated upon as hyper-parameters. Our current implementation was primarily tuned to exhibit the best success when working with the LiDAR sensor only, allowing us to create the best baseline for comparison with the original work. It seems probable that different tunings of these hyper-parameters may be necessary depending on the sensor mode.
+
+\subsection{Bundle Adjustment}
+
+Finally, we nominally followed the implementation of the bundle adjustment block of \cite{zhang2017real} when implementing our pipeline, although this block proved to be the most confounding to replicate and tune. Specifically, our strategy exactly follows the original approach of performing a batch optimization at the end of the reported frame to frame trajectory, but it has a bit of a divergence from the original work regarding the function being minimized. 
+
+Before a bundle adjustment begins, the current global translation and rotation of the rig is copied to serve as the anchor of the bundle adjustment. As frames are read from the video source and their adjacent motions are estimated using the approach described above, we accumulate this rotation and translation over intervals each composed of five frames. This contributes to the smoothing effect that the bundle adjustment seeks to exploit, since now optimization is being governed by motion only between more temporally separated frames rather than refinement over the entire recent frame to frame trajectory. In this sense, every 5th frame serves as a key frame, and the original anchor position before the bundle adjustment serves as both the first key frame and the anchor frame from which to base rotations and translations in the bundle adjustment. Key frames are pinned until a total of 8 key frames, with 7 accumulated transformations, are constructed.
+
+Once the key frames are in place, we minimize Eq. 11 of \cite{zhang2017real} with a notable divergence. Specifically, while the original approach adjusts the coordinates of the back-projected features according to the convention $\tilde{X}_i^k = [\bar{x}_i^k, \bar{y}_i^k, z_i^k]$, which represents the normalized coordinates and associated depth of the feature, we omit depth information in this bundle adjustment and only represent features as $X_i^k = [\bar{x}_i^k, \bar{y}_i^k]$. Thus, the equation that we minimize takes the form of Eq. \eqref{eq:ba-minimization}, which follows the same conventions as \cite{zhang2017real} regarding projections through key frames but instead uses our aforementioned representation change and the associated change of making $\Omega$ a 2x2 matrix that only contains the first two diagonal elements described in the original work.
+
+\begin{equation}
+\min\Sigma_{i,j}(\mathcal{J}_l^j(X_i^l) - X_i^j)\Omega_i^j(\mathcal{J}_l^j(X_i^l) - X_i^j)
+\label{eq:ba-minimization}
+\end{equation}
+
+From setting a default value of $z_i^k$ to tuning the weights and other proportionality constants within the $\Omega$ matrix, we experienced great difficulty in making our bundle adjustment reconstruct the relatively accurate frame to frame trajectory. Our original attempts to include the depth residual term in the above minimization resulting in often jagged reconstructions and under-represented rotations. The inclusion of the depth term did not fundamentally break the bundle adjustment, for even with its inclusion, the refined trajectory was relatively accurate. However, somewhat vexingly, the bundle adjustment strategy with the depth term nearly always resulted in a worse reconstruction of the ground truth than the frame to frame motion acting by itself. Ultimately, we made the decision to remove the depth term from this minimization because the altered representation version did allow for improvements to the LiDAR sensor mode frame to frame estimation. As seen below though, this did still worsen results in some other sensor configurations. Other notable divergences also include our use of the same \texttt{least\_squares} convention as the frame to frame estimation instead of the iSAM library, which we felt was justified purely as a performance constraint rather than an underlying difference in technique. This may explain some of the behavior we observed, though.
+
+In again facing the broader picture, once the bundle adjustment operates on the set of key frames, we report the final trajectory only as the refined motion between key frames rather than using any of the raw frame to frame motion. We believe this is the intention of the transform integration block in Fig. \ref{fig:Block_Diagram}, so we just folded this directly into our sequential execution.
+
+\section{Results}
+
+\subsection{Small Indoor Environment (CIC Conference)}
+
+In this example, we moved the camera rig around an oval conference table 2.75 times. We measured a rough ground truth of our movement using a tape measure to calculate our distance traveled. The measurements are not as exact as we would have hoped for given the likely minor deviations we undertook during the course of travel, but they serve as approximate benchmarks to judge drift. Figure \ref{fig:conference_trajectories_no_ba} shows our trajectory estimation without bundle adjustment compared against our approximate ground truth. We can see in Fig.~\ref{fig:no_ba_lidar} that only using input as LiDAR point clouds performs very well, with a bit of drift accumulating across each loop. However, the same cannot be said for the use of stereo depth from FoundationStereo as the sole input. 
+
+As seen in Fig.~\ref{fig:no_ba_stereo}, the first three fourths of the first lap were estimated correctly by the model, but the odometry quickly begins to drift from here. By the end, it is completely off the intended path. Our main conjecture as to why the stereo failed so badly here is due to the very large window within the conference room. Since our feature tracking has no sophisticated methods for determining glass or mirrors, our algorithm found features with associated depths on buildings outside the conference room, as seen in Fig.~\ref{fig:feature_stereo}. Crucially in this vein, it is a known failure case with FoundationStereo that it cannot reason correctly when glass or other transparent objects are present within a scene \cite{wen2025foundationstereo}. In a best case scenario, the stereo vision model would ideally not report depth for this area with glass, but what we observed to occur is that unreliable readings are often reported for the glass, likely contributing to the drift we observed. We can further confirm this by looking at Fig.~\ref{fig:FeatureTrackingRegistration} on the same scene, which shows that the LiDAR input does not give any of the features outside the window an associated depth.
+
+Looking at our results for the fusion of the LiDAR and stereo depth pointclouds, we see expected results. In the Naive Fusion example shown in Fig.~\ref{fig:no_ba_naive}, we still see the massive drift seen in the stereo result, but it is more controlled because it is offset by our LiDAR points. In the Smart Fusion example shown in Fig.~\ref{fig:no_ba_smart}, we get a result more comparable to that of the LiDAR, except with a more pronounced drift on the turns. Interestingly, the drift is occurring more to the positive X direction now instead of the negative X direction seen by the naive fusion and stereo trajectories. This could point to how we calculate the confidence across the stereo points. 
+
+Looking at the results after bundle adjustment in Fig.~\ref{fig:conference_trajectories_ba}, we see the expected result across all 4 results that the trajectory path is less noisy and marginally more accurate to real world movements. We expect these kinds of minor changes when including bundle adjustment based on the discussion outlined above, but in any case, our version of bundle adjustment does not noticeably reduce drift but instead only refines slightly erroneous aspects of the motion. Overall, we are very pleased with these results as we were able to minimize the drift of our odometry in a difficult environment with no loop closure present. 
+
+% ==========================================
+% FIGURE 1: WITHOUT BUNDLE ADJUSTMENT
+% ==========================================
+\begin{figure}[htbp]
+    \centering
+    % Top Left: LiDAR
+    \begin{subfigure}{0.24\textwidth}
+        \centering
+        \includegraphics[width=\linewidth]{conference_lidar_trajectory_plot.png}
+        \caption{LiDAR}
+        \label{fig:no_ba_lidar}
+    \end{subfigure}\hfill
+    % Top Right: Stereo
+    \begin{subfigure}{0.24\textwidth}
+        \centering
+        \includegraphics[width=\linewidth]{conference_stereo_trajectory_plot.png}
+        \caption{Stereo}
+        \label{fig:no_ba_stereo}
+    \end{subfigure}
+    
+    \vspace{0.5cm} % Add some vertical space between rows
+    
+    % Bottom Left: Naive Fusion
+    \begin{subfigure}{0.24\textwidth}
+        \centering
+        \includegraphics[width=\linewidth]{conference_fusion_naive_trajectory_plot.png}
+        \caption{Naive Fusion}
+        \label{fig:no_ba_naive}
+    \end{subfigure}\hfill
+    % Bottom Right: Smart Fusion
+    \begin{subfigure}{0.24\textwidth}
+        \centering
+        \includegraphics[width=\linewidth]{conference_fusion_smart_trajectory_plot.png}
+        \caption{Smart Fusion}
+        \label{fig:no_ba_smart}
+    \end{subfigure}
+    
+    \caption{Trajectory comparisons for different sensor configurations \textbf{without} Bundle Adjustment for CIC Conference.}
+    \label{fig:conference_trajectories_no_ba}
+\end{figure}
+
+\begin{figure}
+\centering
+\includegraphics[width=0.6\columnwidth]{feature_stereo.png}
+\caption{Feature tracking frame for CIC Conference scene using FoundationStereo pointcloud input, green points are features with depth, red points are features without depth.}
+\label{fig:feature_stereo}
+\end{figure}
+
+% ==========================================
+% FIGURE 2: WITH BUNDLE ADJUSTMENT
+% ==========================================
+\begin{figure}[htbp]
+    \centering
+    % Top Left: LiDAR
+    \begin{subfigure}{0.24\textwidth}
+        \centering
+        \includegraphics[width=\linewidth]{conference_lidar_trajectory_plot_ba.png}
+        \caption{LiDAR}
+        \label{fig:ba_lidar}
+    \end{subfigure}\hfill
+    % Top Right: Stereo
+    \begin{subfigure}{0.24\textwidth}
+        \centering
+        \includegraphics[width=\linewidth]{conference_stereo_trajectory_plot_ba.png}
+        \caption{Stereo}
+        \label{fig:ba_stereo}
+    \end{subfigure}
+    
+    \vspace{0.5cm} % Add some vertical space between rows
+    
+    % Bottom Left: Naive Fusion
+    \begin{subfigure}{0.24\textwidth}
+        \centering
+        \includegraphics[width=\linewidth]{conference_fusion_naive_trajectory_plot_ba.png}
+        \caption{Naive Fusion}
+        \label{fig:ba_naive}
+    \end{subfigure}\hfill
+    % Bottom Right: Smart Fusion
+    \begin{subfigure}{0.24\textwidth}
+        \centering
+        \includegraphics[width=\linewidth]{conference_fusion_smart_trajectory_plot_ba.png}
+        \caption{Smart Fusion}
+        \label{fig:ba_smart}
+    \end{subfigure}
+    
+    \caption{Trajectory comparisons for different sensor configurations \textbf{with} Bundle Adjustment for CIC Conference.}
+    \label{fig:conference_trajectories_ba}
+\end{figure}
+
+\subsection{Open Indoor Environment (CIC Atrium)}
+
+For this data collection, we moved the rig around the entrance hall or atrium of the CIC building, giving us a large area that gave more diverse depths compared to the conference room. Specifically, we followed the metal railings in the atrium closely so that the ground truth could be measured very accurately. Additionally, when we took the same path back to the starting point, we traveled with the rig facing the opposite direction (i.e. walking backwards). We can see the combined trajectory results for all 4 different methods without bundle adjustment in Fig. \ref{fig:hallway_comp}. 
+
+In this example, we observed very good results across the board, with Smart Fusion marginally performing the best for placing the rig as close to the starting point as possible. Interestingly, the stereo results here performed slightly better than the LiDAR input, with the LiDAR input slightly undershooting the Positive Z direction traveled. We conjecture that this slightly worse performance when using LiDAR could be due to parallel reflective objects within the scene that were not accurately seen in the LiDAR data compared to FoundationStereo, such as the metal railing we followed throughout our data collection. We believe this may have resulted in slightly inaccurate LiDAR data for features close to the camera, which has a large influence on our motion estimation. Overall, we are very happy with these results as they demonstrate how FoundationStereo can be used accurately for odometry in indoor environments without large windows. 
+
+\begin{figure}
+\centering
+\includegraphics[width=0.66\columnwidth]{hallway_combined_trajectory_plot.png}
+\caption{Trajectory comparisons for different sensor configurations \textbf{without} Bundle Adjustment for CIC Atrium.}
+\label{fig:hallway_comp}
+\end{figure}
+
+Figure \ref{fig:hallway_comp_ba} shows the CIC Atrium trajectory results using bundle adjustment. We can see that LiDAR, Naive Fusion, and Smart Fusion all act as expected, becoming less noisy and marginally more realistic movements; however, the same cannot be said for Stereo. Since we mainly focused the tuning of our bundle adjustment on the LiDAR input, the stereo input becomes wildly inaccurate in this scenario. It is worth noting that the Fusion results also somewhat feel this pronounced difference in tuning due to the incorporation of stereo depth information, which could signal that alternative or specialized tuning would allow stereo to work with bundle adjustment as well. 
+
+\begin{figure}
+\centering
+\includegraphics[width=0.66\columnwidth]{hallway_combined_trajectory_plot_ba.png}
+\caption{Trajectory comparisons for different sensor configurations \textbf{with} Bundle Adjustment for CIC Atrium.}
+\label{fig:hallway_comp_ba}
+\end{figure}
+
+\subsection{Open Outdoor Environment (GHC Outdoor)}
+
+For this data collection, we walked outdoors along a paved path during the late afternoon, and we used GPS locations throughout our path to give an accurate ground truth at specific key points. It should be noted that we did not map our continuous route though, so the ground truth may be slightly inaccurate between the pinpointed aspects of the route. We can see the resulting trajectories for all 4 input methods without bundle adjustment in Fig.~\ref{fig:outdoor_comp}. 
+
+Our main takeaway here is confirmation of what was seen in the original algorithm \cite{zhang2017real}, namely that a decrease in the percentage of features with associated depth can lead to a bit of scale degeneracy in the reported motion. In this case, due to our stereo baseline of approximately 0.2 meters, we only had around 10 meters of accurate depth estimation from stereo alone. Alas, even FoundationStereo cannot bypass physics. Thus, most of the outdoor features for stereo only consisted of the path directly in front of us. As such, due to the floor not having many distinct features, the drift seen in our results is expected. Looking at the LiDAR result, even though there is a bit of drift throughout our path the overall path is very close to the ground truth value, a very promising odometry result considering that we have no loop closure. Finally, looking at the two fusion results, neither of their trajectories resemble the correct path due to how badly the stereo data drifted, whereby we may potentially be relying on inaccurate depths as part of the fallback scheme. 
+
+\begin{figure}
+\centering
+\includegraphics[width=0.75\columnwidth]{outside_combined_trajectory_plot.png}
+\caption{Trajectory comparisons for different sensor configurations \textbf{without} Bundle Adjustment for GHC Outdoor.}
+\label{fig:outdoor_comp}
+\end{figure}
+
+Looking at the bundle adjustment results for this same environment in Fig.~\ref{fig:outdoor_comp_ba}, we see a very similar trend as the the CIC Atrium results, namely that the Stereo results worsen while the other 3 are adjusted as expected by becoming less noisy. Again, we primarily tuned our somewhat fickle bundle adjustment to match the original work's LiDAR convention and vision, so this further reinforces the idea that an alternative tuning is needed for stereo to potentially reach its fullest potential. Overall though, we are very happy with these outdoor results, as it shows that we were able to recreate the original results for outdoor environments, particularly in the LiDAR sensing mode.
+
+\begin{figure}
+\centering
+\includegraphics[width=0.75\columnwidth]{outside_combined_trajectory_plot_ba.png}
+\caption{Trajectory comparisons for different sensor configurations \textbf{with} Bundle Adjustment for GHC Outdoor.}
+\label{fig:outdoor_comp_ba}
+\end{figure}
+
+\section{Future Work and Challenges}
+
+There are several things that we could improve in our adapted pipeline. Because we are basing this project on a real-time system, we could port this system from Python to C++ instead, which would make the pipeline much faster and potentially allow for a much smoother search of hyper-parameter space. Additionally, with the recent creation of FastFoundationStereo \cite{wen2025fast}, it is somewhat feasible to create a stereo depth estimation point cloud in around 30 FPS with powerful hardware, opening up the possibility for the entire pipeline to be real-time. In terms of feature tracking, we followed the traditional methods that we believe the original work had access to at the time of publication. It is possible that we could instead use more modern feature detection methods to try to mitigate some of the issues we had regarding features being found in glass or reflective surfaces. 
+
+As previously alluded to as well, there are several points in the replication of the original work that we ran into situations where we were forced to make educated guesses. This manifested most directly in the frame to frame motion estimation and bundle adjustment blocks. While we are confident that our current tunings for the motion estimation and bundle adjustment work reasonably well for all sensors modes, it is obvious that our best results are preset in the LiDAR sensor mode. We would like to further investigate tunings specific to stereo sensor modes and the possibility to dynamically apply tunings based on the composition of depth sources for a given frame. Furthermore, we would like to re-introduce the depth term to the bundle adjustment minimization to potentially offset the accumulated drift from some environments. We would likely start by using the iSAM2 library through GTSAM instead of our custom \texttt{least\_squares} implementation to better match the original work. From there, if results are still actively worsening the frame to frame motion estimation, we may re-evaluate our confidence scheme to attempt to eliminate unrecognized depth outliers in the bundle adjustment. 
+
+In terms of additional testing, we would also be interested in testing our pipeline on more established benchmarks. Since we focused on using our own data for this project, we could expand our analysis techniques by incorporating evaluation on other open source data sets, like the KITTI dataset. Similarly, since our ground truth values were not as precise as a simulation or public dataset, we did not quantitatively base our final results on our imprecise ground truth. Instead, we focused primarily on qualitative analysis, particularly in regards to assessing drift and important features in the reconstruction. In the future, if we had some sort of IMU or more accurate GPS system to create a better ground truth, it may have allowed us to better tune the algorithm. 
+
+Finally, to improve our novel contribution of incorporating stereo depths in the pipeline, we would also be interested in testing how the algorithm improves with a larger stereo baseline. Since the current stereo baseline we used only allowed for around 10 meters of accurate depth estimation, we would like to assess how a larger depth estimation range performs regarding its usefulness as a fallback. We are also interested in analyzing the potential tradeoff between worse accuracy and broader depth availability for this kind of updated stereo rig. 
+
+\section{Conclusion}
+
+Overall, we successfully implemented feature tracking, depth map registration, frame to frame motion estimation, and bundle adjustment capabilities consistent with the original pipeline from \cite{zhang2017real}. While some notable deviations are present regarding assumptions and performance constraints, our adapted pipeline was minimally able to reproduce the same kinds of results as the original work, especially regarding the fusion of LiDAR data with monocular vision. Our incorporation of additional depth information from stereo vision using FoundationStereo \cite{wen2025foundationstereo} was able to improve our reconstruction of trajectories in large indoor environments, but additional tunings and assumptions may need to be imposed for the use of stereo data in outdoor environments or potentially unideal conditions like transparent obstacles. Ultimately, we are pleased with our reconstruction of the original work, and our additional depth information from stereo vision indicates feasibility with additional tuning. 
+
+
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+\bibliographystyle{IEEEtran}
+\bibliography{refs}
+
+
+\end{document}

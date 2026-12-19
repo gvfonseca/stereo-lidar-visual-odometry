@@ -151,7 +151,11 @@ Dependencies: `opencv-python`, `numpy`, `scipy`, `open3d`, `matplotlib`.
 
 ### Data
 
-The data is not tracked in git (about 100 GB per 3-minute capture). Populate `data/` from our Google Drive:
+The data is not tracked in git (about 100 GB per 3-minute capture).
+
+> 📬 **Want the data?** Please email **[gvfonseca2003@gmail.com](mailto:gvfonseca2003@gmail.com)** for access.
+
+Once you have it, set up `data/` like this:
 
 ```
 data/
